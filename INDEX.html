@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>鍵盤獵人 - 極簡打字挑戰</title>
+    <style>
+        :root {
+            --bg-color: #1a1a2e;
+            --text-color: #e94560;
+            --word-color: #ffffff;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: white;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #game-info {
+            margin-top: 20px;
+            font-size: 1.5rem;
+            z-index: 10;
+        }
+
+        #game-area {
+            position: relative;
+            width: 800px;
+            height: 70vh;
+            border-bottom: 3px solid var(--text-color);
+            margin-top: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            overflow: hidden;
+        }
+
+        .word {
+            position: absolute;
+            font-size: 1.4rem;
+            font-weight: bold;
+            color: var(--word-color);
+            background: rgba(233, 69, 96, 0.2);
+            padding: 5px 12px;
+            border-radius: 4px;
+            white-space: nowrap;
+        }
+
+        #input-field {
+            margin-top: 30px;
+            padding: 10px 20px;
+            font-size: 1.5rem;
+            border: 2px solid var(--text-color);
+            background: transparent;
+            color: white;
+            border-radius: 30px;
+            outline: none;
+            text-align: center;
+            width: 300px;
+        }
+
+        #input-field:focus {
+            box-shadow: 0 0 15px var(--text-color);
+        }
+
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            background: rgba(0, 0, 0, 0.9);
+            padding: 40px;
+            border-radius: 15px;
+            display: none;
+            z-index: 100;
+        }
+
+        button {
+            padding: 10px 25px;
+            font-size: 1.2rem;
+            background: var(--text-color);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 15px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-info">
+        分數: <span id="score">0</span> | 生命: <span id="lives">5</span>
+    </div>
+
+    <div id="game-area">
+        <div class="game-over" id="game-over">
+            <h1>遊戲結束！</h1>
+            <p>最終得分: <span id="final-score">0</span></p>
+            <button onclick="location.reload()">重新挑戰</button>
+        </div>
+    </div>
+
+    <input type="text" id="input-field" placeholder="在此輸入單字..." autofocus>
+
+    <script>
+        const gameArea = document.getElementById('game-area');
+        const inputField = document.getElementById('input-field');
+        const scoreDisplay = document.getElementById('score');
+        const livesDisplay = document.getElementById('lives');
+        const gameOverScreen = document.getElementById('game-over');
+        const finalScoreDisplay = document.getElementById('final-score');
+
+        const wordsLibrary = [
+            'apple', 'banana', 'cherry', 'javascript', 'coding', 'google', 
+            'gemini', 'keyboard', 'hunter', 'ocean', 'forest', 'rocket', 
+            'galaxy', 'pixel', 'browser', 'dynamic', 'future', 'typing'
+        ];
+
+        let score = 0;
+        let lives = 5;
+        let speed = 1.5; // 初始下落速度
+        let spawnRate = 2000; // 產生單字的時間間隔 (ms)
+        let activeWords = [];
+        let gameRunning = true;
+
+        // 隨機產生單字
+        function createWord() {
+            if (!gameRunning) return;
+
+            const text = wordsLibrary[Math.floor(Math.random() * wordsLibrary.length)];
+            const wordElement = document.createElement('div');
+            wordElement.className = 'word';
+            wordElement.innerText = text;
+            
+            // 隨機水平位置
+            const x = Math.random() * (gameArea.offsetWidth - 100);
+            wordElement.style.left = x + 'px';
+            wordElement.style.top = '0px';
+            
+            gameArea.appendChild(wordElement);
+            
+            activeWords.push({
+                element: wordElement,
+                text: text,
+                top: 0
+            });
+
+            // 隨難度增加產生速度
+            setTimeout(createWord, Math.max(800, spawnRate - (score * 10)));
+        }
+
+        // 更新遊戲畫面
+        function update() {
+            if (!gameRunning) return;
+
+            for (let i = activeWords.length - 1; i >= 0; i--) {
+                const word = activeWords[i];
+                word.top += speed + (score * 0.05); // 隨分數增加速度
+                word.element.style.top = word.top + 'px';
+
+                // 檢查是否掉出底端
+                if (word.top > gameArea.offsetHeight) {
+                    lives--;
+                    livesDisplay.innerText = lives;
+                    gameArea.removeChild(word.element);
+                    activeWords.splice(i, 1);
+
+                    if (lives <= 0) {
+                        endGame();
+                    }
+                }
+            }
+            requestAnimationFrame(update);
+        }
+
+        // 監聽輸入
+        inputField.addEventListener('input', () => {
+            const userInput = inputField.value.trim().toLowerCase();
+            
+            for (let i = 0; i < activeWords.length; i++) {
+                if (activeWords[i].text === userInput) {
+                    // 答對了！
+                    score += 10;
+                    scoreDisplay.innerText = score;
+                    
+                    // 移除元素與動畫效果
+                    gameArea.removeChild(activeWords[i].element);
+                    activeWords.splice(i, 1);
+                    
+                    inputField.value = ''; // 清空輸入框
+                    break;
+                }
+            }
+        });
+
+        function endGame() {
+            gameRunning = false;
+            gameOverScreen.style.display = 'block';
+            finalScoreDisplay.innerText = score;
+            inputField.disabled = true;
+        }
+
+        // 初始化
+        createWord();
+        update();
+
+    </script>
+</body>
+</html>
